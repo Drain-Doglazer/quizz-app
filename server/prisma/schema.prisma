@@ -1,0 +1,72 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String         @id @default(uuid())
+  email        String         @unique
+  passwordHash String
+  name         String
+  role         String         @default("participant")
+  createdAt    DateTime       @default(now())
+  
+  quizzes      Quiz[]         @relation("Organizer")
+  participations Participation[]
+}
+
+model Quiz {
+  id          String         @id @default(uuid())
+  title       String
+  description String
+  category    String
+  status      String         @default("draft")
+  code        String?        @unique
+  organizerId String?        // <-- ДОБАВЬ ? ЗДЕСЬ
+  organizer   User?          @relation("Organizer", fields: [organizerId], references: [id]) // <-- И ЗДЕСЬ
+  questions   Question[]
+  participations Participation[]
+  createdAt   DateTime       @default(now())
+}
+
+model Question {
+  id        String   @id @default(uuid())
+  quizId    String
+  quiz      Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  text      String
+  image     String?
+  options   Json     // Хранит массив строк, например: ["Вариант 1", "Вариант 2"]
+  correct   Json     // Хранит массив индексов правильных ответов, например: [0] или [0, 2]
+  timeLimit Int      @default(30)
+  points    Int      @default(100)
+  order     Int
+  answers   Answer[] // <-- Добавлено обратное отношение для исправления ошибки
+}
+
+model Participation {
+  id         String        @id @default(uuid())
+  userId     String?
+  user       User?         @relation(fields: [userId], references: [id])
+  quizId     String
+  quiz       Quiz          @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  playerName String
+  score      Int           @default(0)
+  answers    Answer[]
+  
+  @@unique([playerName, quizId])
+}
+
+model Answer {
+  id              String        @id @default(uuid())
+  participationId String
+  participation   Participation @relation(fields: [participationId], references: [id], onDelete: Cascade)
+  questionId      String
+  question        Question      @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selected        Json          // Хранит массив выбранных индексов, например: [1]
+  isCorrect       Boolean       @default(false)
+  answeredAt      DateTime      @default(now())
+}
